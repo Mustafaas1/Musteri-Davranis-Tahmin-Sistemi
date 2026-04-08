@@ -1,0 +1,23 @@
+# Compiled class files
+bin/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Excel and PDF (proje dökümanları - repo'ya eklenmeyecek)
+*.xlsx
+*.pdf
+pdf_content.txt
+
+# Duplicate CSV at root (data/ klasöründeki yeterli)
+/MarketSalesKocaeli.csv
