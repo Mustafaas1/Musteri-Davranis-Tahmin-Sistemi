@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="KNN ve Karar Ağacı algoritmaları ile ürün kategorisi tahmin sistemi - Kocaeli Üniversitesi ProLab II">
+    <title>ML Sınıflandırma Paneli | KNN & Karar Ağacı</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- ═══ HEADER ═══ -->
+    <header id="main-header">
+        <div class="header-content">
+            <div class="logo-section">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="20" cy="20" r="18" stroke="url(#grad1)" stroke-width="2.5"/>
+                        <path d="M12 20 L18 26 L28 14" stroke="url(#grad1)" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                        <defs><linearGradient id="grad1" x1="0" y1="0" x2="40" y2="40">
+                            <stop offset="0%" stop-color="#6366f1"/>
+                            <stop offset="100%" stop-color="#a855f7"/>
+                        </linearGradient></defs>
+                    </svg>
+                </div>
+                <div>
+                    <h1>ML Sınıflandırma Paneli</h1>
+                    <p class="subtitle">KNN & Karar Ağacı • Kocaeli Market Satış Verisi</p>
+                </div>
+            </div>
+            <div class="header-badge">
+                <span class="status-dot" id="status-dot"></span>
+                <span id="status-text">Bağlanıyor...</span>
+            </div>
+        </div>
+    </header>
+
+    <main id="app">
+        <!-- ═══ KONTROL PANELİ ═══ -->
+        <section class="control-panel glass-card" id="control-section">
+            <div class="section-header">
+                <h2>⚙️ Model Parametreleri</h2>
+                <p>Algoritma parametrelerini ayarlayın ve modelleri eğitin</p>
+            </div>
+
+            <div class="controls-grid">
+                <!-- Veri Yükleme -->
+                <div class="control-group" id="data-upload-group">
+                    <label>📂 Veri Yükleme</label>
+                    <div class="file-upload-area" id="file-upload-area">
+                        <input type="file" id="file-input" accept=".csv,.xlsx" hidden>
+                        <button class="btn btn-outline" onclick="document.getElementById('file-input').click()">
+                            <span>📄</span> Dosya Seç
+                        </button>
+                        <span class="file-name" id="file-name">Varsayılan veri kullanılacak</span>
+                    </div>
+                </div>
+
+                <!-- Algoritma Seçimi -->
+                <div class="control-group" id="algorithm-select-group">
+                    <label>🧠 Algoritma Seçimi</label>
+                    <div class="radio-group">
+                        <label class="radio-card active" id="radio-both">
+                            <input type="radio" name="algorithm" value="both" checked>
+                            <span class="radio-label">Her İkisi</span>
+                        </label>
+                        <label class="radio-card" id="radio-knn">
+                            <input type="radio" name="algorithm" value="knn">
+                            <span class="radio-label">Sadece KNN</span>
+                        </label>
+                        <label class="radio-card" id="radio-dt">
+                            <input type="radio" name="algorithm" value="dt">
+                            <span class="radio-label">Sadece DT</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- KNN K Değeri -->
+                <div class="control-group" id="k-value-group">
+                    <label>🔢 KNN - K Değeri</label>
+                    <div class="slider-container">
+                        <input type="range" id="k-slider" min="1" max="25" value="5" class="slider">
+                        <div class="slider-value" id="k-value">5</div>
+                    </div>
+                </div>
+
+                <!-- DT Derinlik -->
+                <div class="control-group" id="depth-value-group">
+                    <label>🌳 Karar Ağacı - Max Derinlik</label>
+                    <div class="slider-container">
+                        <input type="range" id="depth-slider" min="2" max="25" value="10" class="slider">
+                        <div class="slider-value" id="depth-value">10</div>
+                    </div>
+                </div>
+
+                <!-- Train Ratio -->
+                <div class="control-group" id="ratio-group">
+                    <label>📊 Eğitim / Test Oranı</label>
+                    <div class="slider-container">
+                        <input type="range" id="ratio-slider" min="50" max="90" value="80" class="slider">
+                        <div class="slider-value" id="ratio-value">%80 / %20</div>
+                    </div>
+                </div>
+
+                <!-- Eğit Butonu -->
+                <div class="control-group btn-group">
+                    <button class="btn btn-primary btn-large" id="train-btn" onclick="trainModels()">
+                        <span class="btn-icon">🚀</span>
+                        <span>Modelleri Eğit</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ═══ GENEL İSTATİSTİKLER ═══ -->
+        <section class="stats-row" id="stats-section" style="display:none;">
+            <div class="stat-card glass-card" id="stat-total">
+                <div class="stat-icon">📦</div>
+                <div class="stat-info">
+                    <span class="stat-value" id="total-records">-</span>
+                    <span class="stat-label">Toplam Kayıt</span>
+                </div>
+            </div>
+            <div class="stat-card glass-card" id="stat-train">
+                <div class="stat-icon">📚</div>
+                <div class="stat-info">
+                    <span class="stat-value" id="train-size">-</span>
+                    <span class="stat-label">Eğitim Seti</span>
+                </div>
+            </div>
+            <div class="stat-card glass-card" id="stat-test">
+                <div class="stat-icon">🧪</div>
+                <div class="stat-info">
+                    <span class="stat-value" id="test-size">-</span>
+                    <span class="stat-label">Test Seti</span>
+                </div>
+            </div>
+            <div class="stat-card glass-card" id="stat-categories">
+                <div class="stat-icon">🏷️</div>
+                <div class="stat-info">
+                    <span class="stat-value" id="category-count">-</span>
+                    <span class="stat-label">Kategori</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ═══ PERFORMANS METRİKLERİ ═══ -->
+        <section class="metrics-section" id="metrics-section" style="display:none;">
+            <div class="section-header">
+                <h2>📈 Performans Karşılaştırması</h2>
+            </div>
+
+            <div class="metrics-grid">
+                <!-- KNN Metrikleri -->
+                <div class="metric-card glass-card knn-card" id="knn-metrics-card">
+                    <div class="metric-header">
+                        <h3>🔵 KNN</h3>
+                        <span class="metric-badge" id="knn-k-badge">K=5</span>
+                    </div>
+                    <div class="metric-body">
+                        <div class="accuracy-circle" id="knn-accuracy-circle">
+                            <svg viewBox="0 0 120 120">
+                                <circle class="bg-ring" cx="60" cy="60" r="52"/>
+                                <circle class="progress-ring knn-ring" cx="60" cy="60" r="52"
+                                        id="knn-progress-ring"
+                                        stroke-dasharray="326.73"
+                                        stroke-dashoffset="326.73"/>
+                            </svg>
+                            <div class="accuracy-text">
+                                <span class="accuracy-value" id="knn-accuracy">-</span>
+                                <span class="accuracy-label">Doğruluk</span>
+                            </div>
+                        </div>
+                        <div class="metric-details">
+                            <div class="metric-row">
+                                <span>Hata Oranı</span>
+                                <span class="metric-val" id="knn-error">-</span>
+                            </div>
+                            <div class="metric-row">
+                                <span>Eğitim Süresi</span>
+                                <span class="metric-val" id="knn-train-time">-</span>
+                            </div>
+                            <div class="metric-row">
+                                <span>Tahmin Süresi</span>
+                                <span class="metric-val" id="knn-predict-time">-</span>
+                            </div>
+                            <div class="metric-row">
+                                <span>Toplam Süre</span>
+                                <span class="metric-val" id="knn-total-time">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DT Metrikleri -->
+                <div class="metric-card glass-card dt-card" id="dt-metrics-card">
+                    <div class="metric-header">
+                        <h3>🟢 Karar Ağacı</h3>
+                        <span class="metric-badge" id="dt-depth-badge">Depth=10</span>
+                    </div>
+                    <div class="metric-body">
+                        <div class="accuracy-circle" id="dt-accuracy-circle">
+                            <svg viewBox="0 0 120 120">
+                                <circle class="bg-ring" cx="60" cy="60" r="52"/>
+                                <circle class="progress-ring dt-ring" cx="60" cy="60" r="52"
+                                        id="dt-progress-ring"
+                                        stroke-dasharray="326.73"
+                                        stroke-dashoffset="326.73"/>
+                            </svg>
+                            <div class="accuracy-text">
+                                <span class="accuracy-value" id="dt-accuracy">-</span>
+                                <span class="accuracy-label">Doğruluk</span>
+                            </div>
+                        </div>
+                        <div class="metric-details">
+                            <div class="metric-row">
+                                <span>Hata Oranı</span>
+                                <span class="metric-val" id="dt-error">-</span>
+                            </div>
+                            <div class="metric-row">
+                                <span>Eğitim Süresi</span>
+                                <span class="metric-val" id="dt-train-time">-</span>
+                            </div>
+                            <div class="metric-row">
+                                <span>Tahmin Süresi</span>
+                                <span class="metric-val" id="dt-predict-time">-</span>
+                            </div>
+                            <div class="metric-row">
+                                <span>Toplam Süre</span>
+                                <span class="metric-val" id="dt-total-time">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ═══ GRAFİKLER ═══ -->
+        <section class="charts-section" id="charts-section" style="display:none;">
+            <div class="section-header">
+                <h2>📊 Grafikler</h2>
+            </div>
+
+            <div class="charts-grid">
+                <!-- Doğruluk Karşılaştırma -->
+                <div class="chart-card glass-card" id="accuracy-chart-card">
+                    <h3>Doğruluk Karşılaştırması</h3>
+                    <canvas id="accuracy-chart"></canvas>
+                </div>
+
+                <!-- Süre Karşılaştırma -->
+                <div class="chart-card glass-card" id="time-chart-card">
+                    <h3>Çalışma Süreleri (ms)</h3>
+                    <canvas id="time-chart"></canvas>
+                </div>
+
+                <!-- Kategori Dağılımı -->
+                <div class="chart-card glass-card" id="distribution-chart-card">
+                    <h3>Kategori Dağılımı (Veri Seti)</h3>
+                    <canvas id="distribution-chart"></canvas>
+                </div>
+
+                <!-- KNN Confusion Matrix -->
+                <div class="chart-card glass-card wide-chart" id="knn-cm-card">
+                    <h3>KNN - Hata Matrisi (Confusion Matrix)</h3>
+                    <div class="cm-container" id="knn-cm-container"></div>
+                </div>
+
+                <!-- DT Confusion Matrix -->
+                <div class="chart-card glass-card wide-chart" id="dt-cm-card">
+                    <h3>Karar Ağacı - Hata Matrisi (Confusion Matrix)</h3>
+                    <div class="cm-container" id="dt-cm-container"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ═══ SINIFLANDIRMA RAPORU ═══ -->
+        <section class="report-section" id="report-section" style="display:none;">
+            <div class="section-header">
+                <h2>📋 Sınıflandırma Raporu</h2>
+            </div>
+
+            <div class="report-grid">
+                <div class="report-card glass-card" id="knn-report-card">
+                    <h3>🔵 KNN Sınıflandırma Raporu</h3>
+                    <div class="table-wrapper">
+                        <table id="knn-report-table">
+                            <thead>
+                                <tr>
+                                    <th>Kategori</th>
+                                    <th>Precision</th>
+                                    <th>Recall</th>
+                                    <th>F1-Score</th>
+                                </tr>
+                            </thead>
+                            <tbody id="knn-report-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="report-card glass-card" id="dt-report-card">
+                    <h3>🟢 Karar Ağacı Sınıflandırma Raporu</h3>
+                    <div class="table-wrapper">
+                        <table id="dt-report-table">
+                            <thead>
+                                <tr>
+                                    <th>Kategori</th>
+                                    <th>Precision</th>
+                                    <th>Recall</th>
+                                    <th>F1-Score</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dt-report-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ═══ TAHMİN ALANI ═══ -->
+        <section class="predict-section glass-card" id="predict-section" style="display:none;">
+            <div class="section-header">
+                <h2>🎯 Yeni Tahmin Yap</h2>
+                <p>Bir müşteri profili girerek kategori tahmini alın</p>
+            </div>
+
+            <div class="predict-form">
+                <div class="predict-inputs">
+                    <div class="input-group" id="predict-gender-group">
+                        <label>Cinsiyet</label>
+                        <select id="predict-gender">
+                            <option value="E">Erkek (E)</option>
+                            <option value="K">Kadın (K)</option>
+                        </select>
+                    </div>
+                    <div class="input-group" id="predict-amount-group">
+                        <label>Miktar (Amount)</label>
+                        <input type="number" id="predict-amount" value="1" min="0" step="0.1">
+                    </div>
+                    <div class="input-group" id="predict-price-group">
+                        <label>Fiyat (Price)</label>
+                        <input type="number" id="predict-price" value="5" min="0" step="0.1">
+                    </div>
+                    <div class="input-group" id="predict-total-group">
+                        <label>Toplam (LineNetTotal)</label>
+                        <input type="number" id="predict-total" value="5" min="0" step="0.1">
+                    </div>
+                    <div class="input-group" id="predict-brand-group">
+                        <label>Marka Kodu (BrandCode)</label>
+                        <input type="text" id="predict-brand" value="44" placeholder="Örn: 44">
+                    </div>
+                    <div class="input-group" id="predict-client-group">
+                        <label>Müşteri Kodu (ClientCode)</label>
+                        <input type="text" id="predict-client" value="100000" placeholder="Örn: 100000">
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" id="predict-btn" onclick="predictCategory()">
+                    🎯 Tahmin Et
+                </button>
+
+                <div class="predict-results" id="predict-results" style="display:none;">
+                    <div class="predict-result knn-result" id="predict-knn-result">
+                        <span class="result-algo">KNN</span>
+                        <span class="result-category" id="predict-knn-cat">-</span>
+                    </div>
+                    <div class="predict-result dt-result" id="predict-dt-result">
+                        <span class="result-algo">Karar Ağacı</span>
+                        <span class="result-category" id="predict-dt-cat">-</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Loading Overlay -->
+        <div class="loading-overlay" id="loading-overlay" style="display:none;">
+            <div class="loading-spinner">
+                <div class="spinner"></div>
+                <p>Modeller eğitiliyor...</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer id="main-footer">
+        <p>Kocaeli Üniversitesi • Bilgisayar Mühendisliği • ProLab II - Proje 2 • 2026</p>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
